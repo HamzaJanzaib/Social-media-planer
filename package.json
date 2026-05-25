@@ -1,0 +1,32 @@
+{
+  "name": "socialos",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@socialos/web",
+    "build": "npm run build --workspace=@socialos/web",
+    "lint": "npm run lint --workspace=@socialos/web",
+    "convex:dev": "npx convex dev",
+    "convex:deploy": "npx convex deploy",
+    "test:e2e": "playwright test",
+    "test:integrations": "tsx --test packages/integrations/src/registry.test.ts"
+  },
+  "dependencies": {
+    "@socialos/integrations": "*",
+    "@socialos/shared": "*"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.0",
+    "tsx": "^4.19.3",
+    "convex": "^1.39.1",
+    "turbo": "^2.5.0",
+    "typescript": "^5.8.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
