@@ -20,7 +20,7 @@ export const create = mutation({
     name: v.string(),
     body: v.string(),
     hashtags: v.optional(v.array(v.string())),
-    platform: v.optional(v.string()),
+    platforms: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args) => {
     const { user } = await requirePermission(
@@ -34,7 +34,7 @@ export const create = mutation({
       name: args.name.trim(),
       body: args.body,
       hashtags: args.hashtags,
-      platform: args.platform,
+      platforms: args.platforms,
       createdBy: user._id,
       createdAt: Date.now(),
     });
@@ -45,31 +45,36 @@ export const remove = mutation({
   args: { templateId: v.id("postTemplates") },
   handler: async (ctx, { templateId }) => {
     const template = await ctx.db.get(templateId);
-    if (!template) return;
+    if (!template) throw new Error("Template not found");
+
     await requirePermission(ctx, template.organizationId, "posts:create");
     await ctx.db.delete(templateId);
   },
 });
 
-export const createPostFromTemplate = mutation({
+export const applyToDraft = mutation({
   args: {
     templateId: v.id("postTemplates"),
     organizationId: v.id("organizations"),
   },
-  handler: async (ctx, { templateId, organizationId }) => {
-    const { user } = await requirePermission(ctx, organizationId, "posts:create");
-    const template = await ctx.db.get(templateId);
-    if (!template || template.organizationId !== organizationId) {
+  handler: async (ctx, args) => {
+    const { user } = await requirePermission(
+      ctx,
+      args.organizationId,
+      "posts:create"
+    );
+
+    const template = await ctx.db.get(args.templateId);
+    if (!template || template.organizationId !== args.organizationId) {
       throw new Error("Template not found");
     }
 
-    const org = await ctx.db.get(organizationId);
+    const org = await ctx.db.get(args.organizationId);
     if (!org) throw new Error("Organization not found");
 
     const now = Date.now();
     return await ctx.db.insert("posts", {
-      organizationId,
-      title: template.name,
+      organizationId: args.organizationId,
       status: "draft",
       content: {
         body: template.body,

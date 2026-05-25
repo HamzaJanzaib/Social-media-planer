@@ -36,6 +36,7 @@ import type * as lib_rbac from "../lib/rbac.js";
 import type * as lib_slug from "../lib/slug.js";
 import type * as media from "../media.js";
 import type * as members from "../members.js";
+import type * as metrics from "../metrics.js";
 import type * as notifications from "../notifications.js";
 import type * as organizations from "../organizations.js";
 import type * as playbooks from "../playbooks.js";
@@ -85,6 +86,7 @@ declare const fullApi: ApiFromModules<{
   "lib/slug": typeof lib_slug;
   media: typeof media;
   members: typeof members;
+  metrics: typeof metrics;
   notifications: typeof notifications;
   organizations: typeof organizations;
   playbooks: typeof playbooks;
