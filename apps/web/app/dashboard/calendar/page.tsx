@@ -47,6 +47,8 @@ export default function CalendarPage() {
 
   const createDraft = useMutation(api.posts.createDraft);
   const submitReview = useMutation(api.posts.submitForReview);
+  const requestSlack = useMutation(api.approvals.requestWithSlack);
+  const importBulk = useMutation(api.posts.importBulk);
   const approve = useMutation(api.posts.approve);
   const schedulePost = useMutation(api.posts.schedule);
   const publishNow = useMutation(api.posts.publishNow);
@@ -54,6 +56,8 @@ export default function CalendarPage() {
   const [schedulePostId, setSchedulePostId] = useState<Doc<"posts">["_id"] | null>(null);
   const [scheduleAt, setScheduleAt] = useState("");
   const [selectedAccounts, setSelectedAccounts] = useState<string[]>([]);
+  const [bulkCsv, setBulkCsv] = useState("");
+  const [showBulk, setShowBulk] = useState(false);
 
   if (orgLoading) {
     return <PageShell title="Calendar">Loading…</PageShell>;
@@ -132,6 +136,62 @@ export default function CalendarPage() {
         </form>
       )}
 
+      <div className="mb-6 flex flex-wrap gap-2">
+        <a
+          href="/dashboard/templates"
+          className="rounded-lg border border-zinc-200 px-3 py-1.5 text-sm hover:bg-zinc-50"
+        >
+          Templates
+        </a>
+        <button
+          type="button"
+          onClick={() => setShowBulk(!showBulk)}
+          className="rounded-lg border border-zinc-200 px-3 py-1.5 text-sm hover:bg-zinc-50"
+        >
+          Bulk import
+        </button>
+      </div>
+
+      {showBulk && (
+        <div className="mb-6 rounded-xl border bg-white p-4">
+          <p className="text-sm text-zinc-600">
+            One post per line. Optional: use tab-separated title.
+          </p>
+          <textarea
+            value={bulkCsv}
+            onChange={(e) => setBulkCsv(e.target.value)}
+            rows={5}
+            className="mt-2 w-full rounded-lg border px-3 py-2 text-sm"
+            placeholder={"Summer sale post\nProduct launch announcement"}
+          />
+          <button
+            type="button"
+            onClick={async () => {
+              const rows = bulkCsv
+                .split("\n")
+                .filter(Boolean)
+                .map((line) => {
+                  const [title, ...rest] = line.split("\t");
+                  if (rest.length) {
+                    return { title: title.trim(), body: rest.join("\t").trim() };
+                  }
+                  return { body: line.trim() };
+                });
+              const r = await importBulk({
+                organizationId: activeOrgId!,
+                rows,
+              });
+              alert(`Created ${r.created} drafts`);
+              setBulkCsv("");
+              setShowBulk(false);
+            }}
+            className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white"
+          >
+            Import drafts
+          </button>
+        </div>
+      )}
+
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard label="Total posts" value={posts?.length ?? 0} />
         <StatCard label="Scheduled this month" value={scheduledInMonth?.length ?? 0} />
@@ -176,12 +236,20 @@ export default function CalendarPage() {
                   {post.status.replace("_", " ")}
                 </span>
                 {post.status === "draft" && (
-                  <button
-                    onClick={() => submitReview({ postId: post._id })}
-                    className="rounded-lg border border-zinc-200 px-3 py-1 text-xs font-medium hover:bg-zinc-50"
-                  >
-                    Submit review
-                  </button>
+                  <>
+                    <button
+                      onClick={() => submitReview({ postId: post._id })}
+                      className="rounded-lg border border-zinc-200 px-3 py-1 text-xs font-medium hover:bg-zinc-50"
+                    >
+                      Submit review
+                    </button>
+                    <button
+                      onClick={() => requestSlack({ postId: post._id })}
+                      className="rounded-lg border border-violet-200 px-3 py-1 text-xs font-medium text-violet-700 hover:bg-violet-50"
+                    >
+                      Slack approve
+                    </button>
+                  </>
                 )}
                 {post.status === "in_review" && (
                   <button

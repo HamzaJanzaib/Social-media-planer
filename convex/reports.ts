@@ -101,7 +101,17 @@ export const generateSnapshot = internalMutation({
       createdAt: Date.now(),
     });
 
-    return { snapshotId, summary: { impressions, engagements, postsPublished, engagementRate } };
+    return {
+      snapshotId,
+      summary: {
+        impressions,
+        engagements,
+        postsPublished,
+        engagementRate,
+        periodStart,
+        periodEnd,
+      },
+    };
   },
 });
 
@@ -147,10 +157,19 @@ export const sendDueReports = internalAction({
         link: "/dashboard/analytics/reports",
       });
 
-      console.log(
-        `[report] ${frequency} report for org ${schedule.organizationId} → ${schedule.email}`,
-        summary
-      );
+      await ctx.runAction(internal.reports.sendEmail, {
+        email: schedule.email,
+        organizationId: schedule.organizationId,
+        frequency,
+        summary: {
+          impressions: summary.impressions,
+          engagements: summary.engagements,
+          postsPublished: summary.postsPublished,
+          engagementRate: summary.engagementRate,
+        },
+        periodStart: summary.periodStart,
+        periodEnd: summary.periodEnd,
+      });
 
       await ctx.runMutation(internal.reports.markScheduleSent, {
         scheduleId: schedule._id,
@@ -158,5 +177,57 @@ export const sendDueReports = internalAction({
     }
 
     return { sent: due.length };
+  },
+});
+
+export const sendEmail = internalAction({
+  args: {
+    email: v.string(),
+    organizationId: v.id("organizations"),
+    frequency: v.union(v.literal("weekly"), v.literal("monthly")),
+    summary: v.object({
+      impressions: v.number(),
+      engagements: v.number(),
+      postsPublished: v.number(),
+      engagementRate: v.number(),
+    }),
+    periodStart: v.string(),
+    periodEnd: v.string(),
+  },
+  handler: async (ctx, args): Promise<{ sent: boolean }> => {
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) return { sent: false };
+
+    const org = await ctx.runQuery(internal.billing.getOrgById, {
+      organizationId: args.organizationId,
+    });
+
+    const label = args.frequency === "weekly" ? "Weekly" : "Monthly";
+    const html = `
+      <h2>${label} SocialOS Report — ${org?.name ?? "Workspace"}</h2>
+      <p>Period: ${args.periodStart} to ${args.periodEnd}</p>
+      <ul>
+        <li>Impressions: ${args.summary.impressions.toLocaleString()}</li>
+        <li>Engagements: ${args.summary.engagements.toLocaleString()}</li>
+        <li>Posts published: ${args.summary.postsPublished}</li>
+        <li>Engagement rate: ${args.summary.engagementRate}%</li>
+      </ul>
+    `;
+
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: process.env.RESEND_FROM_EMAIL ?? "reports@socialos.app",
+        to: [args.email],
+        subject: `${label} analytics report — ${org?.name ?? "SocialOS"}`,
+        html,
+      }),
+    });
+
+    return { sent: res.ok };
   },
 });

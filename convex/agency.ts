@@ -111,6 +111,62 @@ export const createClient = mutation({
   },
 });
 
+export const clientAnalyticsRollup = query({
+  args: { agencyOrganizationId: v.id("organizations") },
+  handler: async (ctx, { agencyOrganizationId }) => {
+    await requireOrgMember(ctx, agencyOrganizationId);
+    const agency = await ctx.db.get(agencyOrganizationId);
+    if (!agency || agency.type !== "agency") return [];
+
+    const clients = await ctx.db
+      .query("organizations")
+      .withIndex("by_parent", (q) =>
+        q.eq("parentOrganizationId", agencyOrganizationId)
+      )
+      .collect();
+
+    const rollup = await Promise.all(
+      clients.map(async (client) => {
+        const daily = await ctx.db
+          .query("analyticsDaily")
+          .withIndex("by_org_date", (q) => q.eq("organizationId", client._id))
+          .order("desc")
+          .take(30);
+
+        const totals = daily.reduce(
+          (acc, row) => ({
+            impressions: acc.impressions + row.impressions,
+            engagements: acc.engagements + row.engagements,
+            postsPublished: acc.postsPublished + row.postsPublished,
+          }),
+          { impressions: 0, engagements: 0, postsPublished: 0 }
+        );
+
+        const published = await ctx.db
+          .query("posts")
+          .withIndex("by_org_status", (q) =>
+            q.eq("organizationId", client._id).eq("status", "published")
+          )
+          .collect();
+
+        return {
+          clientId: client._id,
+          clientName: client.name,
+          industry: client.industry,
+          ...totals,
+          publishedCount: published.length,
+          engagementRate:
+            totals.impressions > 0
+              ? Math.round((totals.engagements / totals.impressions) * 1000) / 10
+              : 0,
+        };
+      })
+    );
+
+    return rollup.sort((a, b) => b.impressions - a.impressions);
+  },
+});
+
 export const convertToAgency = mutation({
   args: { organizationId: v.id("organizations") },
   handler: async (ctx, { organizationId }) => {

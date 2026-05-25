@@ -134,6 +134,15 @@ See [`docs/SocialOS/18-phase-5-implementation.md`](docs/SocialOS/18-phase-5-impl
 
 See [`docs/SocialOS/19-phase-6-implementation.md`](docs/SocialOS/19-phase-6-implementation.md)
 
+### Phase 7 — Team, Workflow & Intelligence ✅
+- Team invites, roles, and member management
+- Post templates, bulk import, Slack approval links
+- Email reports (Resend), OAuth token refresh, metrics sync cron
+- Agency client analytics rollup
+- Convex media upload, image AI copy
+
+See [`docs/SocialOS/20-phase-7-implementation.md`](docs/SocialOS/20-phase-7-implementation.md)
+
 ## License
 
 Proprietary — all rights reserved.

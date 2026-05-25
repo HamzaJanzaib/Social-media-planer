@@ -243,3 +243,85 @@ export const generateVideoBrief = action({
     return { hook, script, scenes, cta, durationSeconds: duration };
   },
 });
+
+export const generateImageCaption = action({
+  args: {
+    organizationId: v.id("organizations"),
+    imageDescription: v.string(),
+    platform: v.optional(v.string()),
+  },
+  handler: async (
+    ctx,
+    args
+  ): Promise<{ altText: string; caption: string; hashtags: string[] }> => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Unauthenticated");
+
+    const org = await ctx.runQuery(api.organizations.get, {
+      organizationId: args.organizationId,
+    });
+    if (org?.settings.hipaaMode) {
+      throw new Error("AI features are disabled in HIPAA mode.");
+    }
+
+    const platform = args.platform ?? "instagram";
+    const apiKey = process.env.OPENAI_API_KEY;
+    let altText: string;
+    let caption: string;
+    let hashtags: string[] = [];
+    let model = "template";
+
+    if (apiKey) {
+      try {
+        const res = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "gpt-4o-mini",
+            messages: [
+              {
+                role: "system",
+                content: `Write accessible alt text and a social caption for ${platform}. Return JSON: {"altText":"...","caption":"...","hashtags":["..."]}`,
+              },
+              { role: "user", content: args.imageDescription },
+            ],
+            response_format: { type: "json_object" },
+          }),
+        });
+        const data = (await res.json()) as {
+          choices?: { message?: { content?: string } }[];
+        };
+        const parsed = JSON.parse(
+          data.choices?.[0]?.message?.content ?? "{}"
+        ) as { altText?: string; caption?: string; hashtags?: string[] };
+        altText = parsed.altText ?? args.imageDescription;
+        caption = parsed.caption ?? args.imageDescription;
+        hashtags = parsed.hashtags ?? [];
+        model = "gpt-4o-mini";
+      } catch {
+        altText = args.imageDescription;
+        caption = `📸 ${args.imageDescription}`;
+        hashtags = ["#social", `#${platform}`];
+      }
+    } else {
+      altText = args.imageDescription;
+      caption = `📸 ${args.imageDescription}`;
+      hashtags = ["#social", `#${platform}`];
+    }
+
+    await ctx.runMutation(api.ai.saveRun, {
+      organizationId: args.organizationId,
+      agentType: "image_writer",
+      input: args,
+      output: { altText, caption, hashtags },
+      model,
+      creditsCharged: model === "gpt-4o-mini" ? 8 : 1,
+      status: "completed",
+    });
+
+    return { altText, caption, hashtags };
+  },
+});

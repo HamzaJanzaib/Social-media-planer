@@ -393,3 +393,57 @@ export const approve = mutation({
     });
   },
 });
+
+export const importBulk = mutation({
+  args: {
+    organizationId: v.id("organizations"),
+    rows: v.array(
+      v.object({
+        body: v.string(),
+        title: v.optional(v.string()),
+        scheduledAt: v.optional(v.number()),
+      })
+    ),
+  },
+  handler: async (ctx, args) => {
+    const { user } = await requirePermission(
+      ctx,
+      args.organizationId,
+      "posts:create"
+    );
+
+    const org = await ctx.db.get(args.organizationId);
+    if (!org) throw new Error("Organization not found");
+
+    const now = Date.now();
+    let created = 0;
+
+    for (const row of args.rows) {
+      if (!row.body.trim()) continue;
+      await ctx.db.insert("posts", {
+        organizationId: args.organizationId,
+        title: row.title,
+        status: row.scheduledAt ? "draft" : "draft",
+        content: { body: row.body.trim() },
+        mediaAssetIds: [],
+        scheduledAt: row.scheduledAt,
+        timezone: org.timezone,
+        createdBy: user._id,
+        createdAt: now,
+        updatedAt: now,
+      });
+      created++;
+    }
+
+    await writeAuditLog(ctx, {
+      organizationId: args.organizationId,
+      actorUserId: user._id,
+      action: "post.bulk_import",
+      resourceType: "organization",
+      resourceId: args.organizationId,
+      metadata: { count: created },
+    });
+
+    return { created };
+  },
+});

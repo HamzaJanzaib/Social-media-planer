@@ -68,10 +68,20 @@ export default function AgencyPage() {
 
   return (
     <div className="p-8">
-      <h1 className="text-2xl font-bold text-zinc-900">Agency clients</h1>
-      <p className="mt-1 text-sm text-zinc-500">
-        Manage client workspaces under {activeOrg?.name}
-      </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-zinc-900">Agency clients</h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            Manage client workspaces under {activeOrg?.name}
+          </p>
+        </div>
+        <a
+          href="/dashboard/agency/analytics"
+          className="shrink-0 rounded-lg border border-zinc-200 px-3 py-1.5 text-sm font-medium hover:bg-zinc-50"
+        >
+          Client analytics
+        </a>
+      </div>
 
       <form onSubmit={handleCreateClient} className="mt-6 flex max-w-md gap-2">
         <input

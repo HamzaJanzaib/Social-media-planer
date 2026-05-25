@@ -47,6 +47,58 @@ export const createFolder = mutation({
   },
 });
 
+export const generateUploadUrl = mutation({
+  args: { organizationId: v.id("organizations") },
+  handler: async (ctx, { organizationId }) => {
+    await requirePermission(ctx, organizationId, "media:write");
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const saveUploadedAsset = mutation({
+  args: {
+    organizationId: v.id("organizations"),
+    storageId: v.id("_storage"),
+    name: v.string(),
+    mimeType: v.string(),
+    sizeBytes: v.number(),
+    folderId: v.optional(v.id("mediaFolders")),
+  },
+  handler: async (ctx, args) => {
+    const { user } = await requirePermission(
+      ctx,
+      args.organizationId,
+      "media:write"
+    );
+
+    const url = await ctx.storage.getUrl(args.storageId);
+    if (!url) throw new Error("Upload not found");
+
+    const type = args.mimeType.startsWith("video/")
+      ? ("video" as const)
+      : args.mimeType.startsWith("image/")
+        ? ("image" as const)
+        : ("document" as const);
+
+    const storageKey = `storage/${args.storageId}`;
+
+    return await ctx.db.insert("mediaAssets", {
+      organizationId: args.organizationId,
+      name: args.name,
+      type,
+      mimeType: args.mimeType,
+      storageKey,
+      cdnUrl: url,
+      sizeBytes: args.sizeBytes,
+      folderId: args.folderId,
+      tags: [],
+      aiGenerated: false,
+      createdBy: user._id,
+      createdAt: Date.now(),
+    });
+  },
+});
+
 export const registerAsset = mutation({
   args: {
     organizationId: v.id("organizations"),

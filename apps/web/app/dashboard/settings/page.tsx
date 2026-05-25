@@ -207,6 +207,12 @@ export default function SettingsPage() {
             >
               SSO / SAML
             </a>
+            <a
+              href="/dashboard/settings/team"
+              className="rounded-lg border border-zinc-200 px-4 py-2 text-sm font-medium hover:bg-zinc-50"
+            >
+              Team
+            </a>
           </div>
         </section>
 

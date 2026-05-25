@@ -70,15 +70,24 @@ export default function DeveloperPage() {
         </code>
         <ul className="mt-4 list-inside list-disc space-y-1 text-zinc-600">
           <li>
-            <code>GET /api/v1/posts</code> — Authorization: Bearer sos_live_…
-          </li>
-          <li>
-            <code>POST /api/v1/posts</code> — body: {"{ content: { body } }"}
-          </li>
-          <li>
             <code>GET /health</code> — service health check
           </li>
+          <li>
+            <code>GET /api/v1/posts</code> — scope <code>posts:read</code>, query{" "}
+            <code>status</code>, <code>limit</code>
+          </li>
+          <li>
+            <code>POST /api/v1/posts</code> — scope <code>posts:write</code>, body{" "}
+            <code>{`{ "content": { "body": "..." } }`}</code>
+          </li>
+          <li>
+            <code>GET /resolve-domain?host=</code> — white-label domain lookup (public)
+          </li>
         </ul>
+        <p className="mt-4 text-xs text-zinc-500">
+          Rate limit: 120 requests/min per API key. Webhooks fire on{" "}
+          <code>post.published</code> and <code>post.failed</code>.
+        </p>
       </section>
 
       <section className="mt-8 max-w-xl rounded-xl border border-zinc-200 bg-white p-6">

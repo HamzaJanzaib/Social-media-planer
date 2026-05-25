@@ -29,4 +29,16 @@ crons.daily(
   internal.tokens.refreshExpiring
 );
 
+crons.daily(
+  "oauth token refresh",
+  { hourUTC: 4, minuteUTC: 0 },
+  internal.tokens.refreshOAuthTokens
+);
+
+crons.daily(
+  "post metrics sync",
+  { hourUTC: 5, minuteUTC: 0 },
+  internal.metrics.syncPublished
+);
+
 export default crons;

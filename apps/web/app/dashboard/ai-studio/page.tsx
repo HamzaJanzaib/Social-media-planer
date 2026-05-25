@@ -6,9 +6,9 @@ import { api } from "convex/_generated/api";
 import type { Doc } from "convex/_generated/dataModel";
 import { useOrg } from "@/components/org/org-context";
 import { PLATFORMS } from "@socialos/shared";
-import { Sparkles, Loader2, Video } from "lucide-react";
+import { Sparkles, Loader2, Video, ImageIcon } from "lucide-react";
 
-type Mode = "caption" | "video";
+type Mode = "caption" | "video" | "image";
 
 export default function AiStudioPage() {
   const { activeOrgId } = useOrg();
@@ -27,10 +27,16 @@ export default function AiStudioPage() {
     scenes: string[];
     cta: string;
   } | null>(null);
+  const [imageResult, setImageResult] = useState<{
+    altText: string;
+    caption: string;
+    hashtags: string[];
+  } | null>(null);
   const [loading, setLoading] = useState(false);
 
   const generateCaption = useAction(api.ai.generateCaption);
   const generateVideo = useAction(api.ai.generateVideoBrief);
+  const generateImage = useAction(api.ai.generateImageCaption);
   const runs = useQuery(
     api.ai.listRuns,
     activeOrgId ? { organizationId: activeOrgId } : "skip"
@@ -50,7 +56,7 @@ export default function AiStudioPage() {
         });
         setCaptionResult(out);
         setVideoResult(null);
-      } else {
+      } else if (mode === "video") {
         const out = await generateVideo({
           organizationId: activeOrgId,
           topic: topic.trim(),
@@ -59,6 +65,16 @@ export default function AiStudioPage() {
         });
         setVideoResult(out);
         setCaptionResult(null);
+        setImageResult(null);
+      } else {
+        const out = await generateImage({
+          organizationId: activeOrgId,
+          imageDescription: topic.trim(),
+          platform,
+        });
+        setImageResult(out);
+        setCaptionResult(null);
+        setVideoResult(null);
       }
     } finally {
       setLoading(false);
@@ -99,6 +115,17 @@ export default function AiStudioPage() {
         >
           Video script
         </button>
+        <button
+          type="button"
+          onClick={() => setMode("image")}
+          className={`rounded-lg px-4 py-2 text-sm font-medium ${
+            mode === "image"
+              ? "bg-indigo-600 text-white"
+              : "border border-zinc-200 text-zinc-600"
+          }`}
+        >
+          Image copy
+        </button>
       </div>
 
       <form
@@ -135,7 +162,11 @@ export default function AiStudioPage() {
               ))}
             </select>
           </div>
-          {mode === "caption" ? (
+          {mode === "image" ? (
+            <div className="col-span-2 text-sm text-zinc-500">
+              Describe the image for alt text + caption.
+            </div>
+          ) : mode === "caption" ? (
             <div>
               <label className="mb-1 block text-sm font-medium">Tone</label>
               <select
@@ -173,10 +204,16 @@ export default function AiStudioPage() {
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : mode === "caption" ? (
             <Sparkles className="h-4 w-4" />
-          ) : (
+          ) : mode === "video" ? (
             <Video className="h-4 w-4" />
+          ) : (
+            <ImageIcon className="h-4 w-4" />
           )}
-          {mode === "caption" ? "Generate caption" : "Generate video brief"}
+          {mode === "caption"
+            ? "Generate caption"
+            : mode === "video"
+              ? "Generate video brief"
+              : "Generate image copy"}
         </button>
       </form>
 
@@ -189,6 +226,21 @@ export default function AiStudioPage() {
           <p className="mt-3 text-sm text-indigo-700">
             {captionResult.hashtags.join(" ")}
           </p>
+        </div>
+      )}
+
+      {imageResult && (
+        <div className="mt-6 max-w-xl rounded-xl border border-emerald-100 bg-emerald-50/50 p-6 space-y-3">
+          <h3 className="font-semibold text-emerald-900">Image copy</h3>
+          <div>
+            <p className="text-xs font-medium text-emerald-700 uppercase">Alt text</p>
+            <p className="mt-1 text-sm">{imageResult.altText}</p>
+          </div>
+          <div>
+            <p className="text-xs font-medium text-emerald-700 uppercase">Caption</p>
+            <p className="mt-1 text-sm">{imageResult.caption}</p>
+          </div>
+          <p className="text-sm text-emerald-700">{imageResult.hashtags.join(" ")}</p>
         </div>
       )}
 

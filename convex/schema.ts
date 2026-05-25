@@ -135,19 +135,37 @@ export default defineSchema({
     name: v.string(),
     body: v.string(),
     hashtags: v.optional(v.array(v.string())),
-    platform: v.optional(v.string()),
+    platforms: v.optional(v.array(v.string())),
     createdBy: v.id("users"),
     createdAt: v.number(),
   }).index("by_org", ["organizationId"]),
 
   approvalTokens: defineTable({
-    postId: v.id("posts"),
     organizationId: v.id("organizations"),
+    postId: v.id("posts"),
     token: v.string(),
     expiresAt: v.number(),
     usedAt: v.optional(v.number()),
+    createdBy: v.id("users"),
     createdAt: v.number(),
   }).index("by_token", ["token"]),
+
+  orgInvites: defineTable({
+    organizationId: v.id("organizations"),
+    email: v.string(),
+    role: v.string(),
+    token: v.string(),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("accepted"),
+      v.literal("revoked")
+    ),
+    invitedBy: v.id("users"),
+    createdAt: v.number(),
+  })
+    .index("by_org", ["organizationId"])
+    .index("by_token", ["token"])
+    .index("by_org_email", ["organizationId", "email"]),
 
   campaigns: defineTable({
     organizationId: v.id("organizations"),
@@ -323,43 +341,6 @@ export default defineSchema({
     body: v.string(),
     shortcut: v.optional(v.string()),
   }).index("by_org", ["organizationId"]),
-
-  postTemplates: defineTable({
-    organizationId: v.id("organizations"),
-    name: v.string(),
-    body: v.string(),
-    hashtags: v.optional(v.array(v.string())),
-    platforms: v.optional(v.array(v.string())),
-    createdBy: v.id("users"),
-    createdAt: v.number(),
-  }).index("by_org", ["organizationId"]),
-
-  orgInvites: defineTable({
-    organizationId: v.id("organizations"),
-    email: v.string(),
-    role: v.string(),
-    token: v.string(),
-    status: v.union(
-      v.literal("pending"),
-      v.literal("accepted"),
-      v.literal("revoked")
-    ),
-    invitedBy: v.id("users"),
-    createdAt: v.number(),
-  })
-    .index("by_org", ["organizationId"])
-    .index("by_token", ["token"])
-    .index("by_org_email", ["organizationId", "email"]),
-
-  approvalTokens: defineTable({
-    organizationId: v.id("organizations"),
-    postId: v.id("posts"),
-    token: v.string(),
-    expiresAt: v.number(),
-    usedAt: v.optional(v.number()),
-    createdBy: v.id("users"),
-    createdAt: v.number(),
-  }).index("by_token", ["token"]),
 
   analyticsDaily: defineTable({
     organizationId: v.id("organizations"),

@@ -31,12 +31,39 @@ export default function MediaPage() {
 
   const createFolder = useMutation(api.media.createFolder);
   const registerAsset = useMutation(api.media.registerAsset);
+  const generateUploadUrl = useMutation(api.media.generateUploadUrl);
+  const saveUploaded = useMutation(api.media.saveUploadedAsset);
+  const [uploading, setUploading] = useState(false);
 
   async function handleNewFolder(e: React.FormEvent) {
     e.preventDefault();
     if (!activeOrgId || !folderName.trim()) return;
     await createFolder({ organizationId: activeOrgId, name: folderName.trim() });
     setFolderName("");
+  }
+
+  async function handleFileUpload(file: File) {
+    if (!activeOrgId) return;
+    setUploading(true);
+    try {
+      const uploadUrl = await generateUploadUrl({ organizationId: activeOrgId });
+      const res = await fetch(uploadUrl, {
+        method: "POST",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      const { storageId } = (await res.json()) as { storageId: Id<"_storage"> };
+      await saveUploaded({
+        organizationId: activeOrgId,
+        storageId,
+        name: file.name,
+        mimeType: file.type,
+        sizeBytes: file.size,
+        folderId: selectedFolder ?? undefined,
+      });
+    } finally {
+      setUploading(false);
+    }
   }
 
   async function addPlaceholderAsset() {
@@ -62,15 +89,31 @@ export default function MediaPage() {
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-bold text-zinc-900">Media library</h1>
-          <p className="text-sm text-zinc-500">Folders and assets (R2 upload in Phase 3)</p>
+          <p className="text-sm text-zinc-500">Upload images and videos to Convex storage.</p>
         </div>
-        <button
-          onClick={addPlaceholderAsset}
-          className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white"
-        >
-          <ImagePlus className="h-4 w-4" />
-          Add demo asset
-        </button>
+        <div className="flex gap-2">
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white">
+            <ImagePlus className="h-4 w-4" />
+            {uploading ? "Uploading…" : "Upload file"}
+            <input
+              type="file"
+              accept="image/*,video/*"
+              className="hidden"
+              disabled={uploading}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleFileUpload(f);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <button
+            onClick={addPlaceholderAsset}
+            className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-zinc-50"
+          >
+            Demo asset
+          </button>
+        </div>
       </div>
 
       <div className="mt-8 flex gap-8">

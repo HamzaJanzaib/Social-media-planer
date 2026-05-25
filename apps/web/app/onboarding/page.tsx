@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation } from "convex/react";
 import { api } from "convex/_generated/api";
 import { INDUSTRIES } from "@socialos/shared";
@@ -10,7 +10,10 @@ import { useConvexSession } from "@/hooks/use-convex-session";
 export default function OnboardingPage() {
   const router = useRouter();
   const { isLoading, authReady, ensureReady, authSetupHint } = useConvexSession();
+  const searchParams = useSearchParams();
+  const inviteToken = searchParams.get("invite");
   const createOrg = useMutation(api.organizations.create);
+  const acceptInvite = useMutation(api.members.acceptInvite);
   const [name, setName] = useState("");
   const [industry, setIndustry] = useState("business");
   const [timezone, setTimezone] = useState(
@@ -19,6 +22,20 @@ export default function OnboardingPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!inviteToken || !authReady) return;
+    (async () => {
+      try {
+        await ensureReady();
+        const orgId = await acceptInvite({ token: inviteToken });
+        localStorage.setItem("socialos_active_org", orgId);
+        router.push("/dashboard/calendar");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to accept invite");
+      }
+    })();
+  }, [inviteToken, authReady, ensureReady, acceptInvite, router]);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
@@ -26,6 +43,12 @@ export default function OnboardingPage() {
     setError(null);
     try {
       await ensureReady();
+      if (inviteToken) {
+        const orgId = await acceptInvite({ token: inviteToken });
+        localStorage.setItem("socialos_active_org", orgId);
+        router.push("/dashboard/calendar");
+        return;
+      }
       const orgId = await createOrg({
         name: name.trim(),
         industry,

@@ -11,6 +11,7 @@ import {
   Inbox,
   Image,
   Bell,
+  FileText,
   Megaphone,
   Plug,
   Rocket,
@@ -24,6 +25,7 @@ import { useOrg } from "@/components/org/org-context";
 
 const mainNav = [
   { href: "/dashboard/calendar", label: "Calendar", icon: Calendar },
+  { href: "/dashboard/templates", label: "Templates", icon: FileText },
   { href: "/dashboard/campaigns", label: "Campaigns", icon: Megaphone },
   { href: "/dashboard/ai-studio", label: "AI Studio", icon: Sparkles },
   { href: "/dashboard/inbox", label: "Inbox", icon: Inbox },
